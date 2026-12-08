@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>แดชบอร์ดสรุปการไปราชการและการลาบุคลากร — กันยายน 2569</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="topbar">
+      <div class="topbar-title-group">
+        <span class="org-badge">สำนักส่งเสริมวิชาการและงานทะเบียน</span>
+        <h1>แดชบอร์ดสถิติการไปราชการและการลาของบุคลากร</h1>
+        <p class="subtitle">ประจำเดือน กันยายน 2569 • แหล่งข้อมูล: <code id="fileNameLabel">9. กันยายน 2569.csv</code></p>
+      </div>
+      <div class="topbar-actions">
+        <label class="btn btn-secondary" for="csvFileInput" title="เลือกไฟล์ CSV อื่น">
+          เลือกไฟล์ CSV
+          <input id="csvFileInput" type="file" accept=".csv,text/csv" hidden />
+        </label>
+        <button id="resetFiltersBtn" class="btn btn-outline" type="button">ล้างตัวกรอง</button>
+      </div>
+    </header>
+
+    <!-- Status Banner -->
+    <div id="statusBanner" class="status-banner hidden" role="status"></div>
+
+    <!-- Filter Bar -->
+    <section class="filter-bar card" aria-label="ตัวกรองข้อมูล">
+      <div class="filter-field filter-search">
+        <label for="searchInput">ค้นหา ชื่อ - สกุล หรือ ตำแหน่ง</label>
+        <input
+          id="searchInput"
+          type="search"
+          placeholder="พิมพ์ชื่อ เช่น พีรฎา, สุชาดา หรือ นักวิชาการศึกษา..."
+        />
+      </div>
+      <div class="filter-field">
+        <label for="staffTypeFilter">ประเภทบุคลากร</label>
+        <select id="staffTypeFilter">
+          <option value="ALL">ทั้งหมด</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="leaveTypeFilter">ประเภทการลา / ไปราชการ</label>
+        <select id="leaveTypeFilter">
+          <option value="ALL">ทั้งหมดทุกประเภท</option>
+        </select>
+      </div>
+      <div class="filter-field">
+        <label for="sortOrderSelect">เรียงลำดับในกราฟบุคคล</label>
+        <select id="sortOrderSelect">
+          <option value="totalDesc">วันรวมมากไปน้อย</option>
+          <option value="leaveDesc">วันลามากไปน้อย</option>
+          <option value="original">ตามลำดับเดิม (1–19)</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- 4 KPI Summary Cards -->
+    <section class="kpi-grid" aria-label="ตัวเลขสรุปสำคัญ 4 รายการ">
+      <article class="kpi-card kpi-people">
+        <div class="kpi-header">
+          <span class="kpi-label">1. ชื่อ - สกุล (จำนวนบุคลากร)</span>
+          <span class="kpi-tag">บุคลากร</span>
+        </div>
+        <div id="kpiPeopleValue" class="kpi-value">-</div>
+        <div id="kpiPeopleSub" class="kpi-sub">กำลังโหลดข้อมูล...</div>
+      </article>
+
+      <article class="kpi-card kpi-days">
+        <div class="kpi-header">
+          <span class="kpi-label">2. จำนวนวันลา (รวมในเดือน)</span>
+          <span class="kpi-tag">วันลา</span>
+        </div>
+        <div id="kpiDaysValue" class="kpi-value">-</div>
+        <div id="kpiDaysSub" class="kpi-sub">กำลังโหลดข้อมูล...</div>
+      </article>
+
+      <article class="kpi-card kpi-types">
+        <div class="kpi-header">
+          <span class="kpi-label">3. ประเภทการลา (ที่มีการใช้สิทธิ์)</span>
+          <span class="kpi-tag">ประเภท</span>
+        </div>
+        <div id="kpiTypesValue" class="kpi-value">-</div>
+        <div id="kpiTypesSub" class="kpi-sub">กำลังโหลดข้อมูล...</div>
+      </article>
+
+      <article class="kpi-card kpi-person-summary">
+        <div class="kpi-header">
+          <span class="kpi-label">4. สรุปแยกรายคน (เฉลี่ย / สูงสุด)</span>
+          <span class="kpi-tag">รายบุคคล</span>
+        </div>
+        <div id="kpiPersonValue" class="kpi-value">-</div>
+        <div id="kpiPersonSub" class="kpi-sub">กำลังโหลดข้อมูล...</div>
+      </article>
+    </section>
+
+    <!-- Category Legend Summary Pills -->
+    <section id="categorySummaryStrip" class="category-strip" aria-label="สรุปจำนวนวันแต่ละประเภท"></section>
+
+    <!-- Charts -->
+    <section class="charts-stack">
+      <article class="card chart-card">
+        <div class="card-header">
+          <div>
+            <h2>กราฟแท่งรายวัน (1 – 30 กันยายน 2569)</h2>
+            <p class="card-desc">แสดงจำนวนบุคลากรที่ไปราชการและลาในแต่ละวัน แยกสีตามประเภท (ชี้เมาส์เพื่อดูรายชื่อ)</p>
+          </div>
+        </div>
+        <div class="chart-wrap chart-wrap-daily">
+          <canvas id="dailyChart"></canvas>
+        </div>
+      </article>
+
+      <article class="card chart-card">
+        <div class="card-header">
+          <div>
+            <h2>กราฟแท่งตามชื่อบุคคล และประเภทการลา</h2>
+            <p class="card-desc">เปรียบเทียบจำนวนวันไปราชการและวันลาแยกตามรายชื่อบุคลากรและประเภท (คลิกแท่งกราฟเพื่อดูวันที่ละเอียด)</p>
+          </div>
+        </div>
+        <div class="chart-wrap chart-wrap-person">
+          <canvas id="personChart"></canvas>
+        </div>
+      </article>
+    </section>
+
+    <!-- Person Detail Spotlight -->
+    <section id="personDetailCard" class="card detail-card hidden" aria-live="polite">
+      <div class="detail-card-header">
+        <div>
+          <span class="detail-badge">รายละเอียดรายบุคคล</span>
+          <h3 id="detailPersonName">-</h3>
+          <p id="detailPersonMeta" class="card-desc">-</p>
+        </div>
+        <button id="closeDetailBtn" class="btn btn-outline btn-sm" type="button">ปิด</button>
+      </div>
+      <div id="detailPersonGrid" class="detail-grid"></div>
+    </section>
+
+    <!-- Per-Person Summary Table -->
+    <section class="card table-card">
+      <div class="card-header">
+        <div>
+          <h2>ตารางสรุปแยกเป็นรายคน</h2>
+          <p class="card-desc">แสดงจำนวนวันแยกตามประเภท และคำอธิบายสรุปรายบุคคล (คลิกที่แถวเพื่อดูวันที่ทั้งหมดของบุคคลนั้น)</p>
+        </div>
+        <div id="tableCountBadge" class="count-pill">0 รายการ</div>
+      </div>
+
+      <div class="table-responsive">
+        <table id="summaryTable">
+          <thead>
+            <tr>
+              <th class="num">ลำดับ</th>
+              <th>ชื่อ - สกุล</th>
+              <th>ประเภทบุคลากร</th>
+              <th>ตำแหน่ง</th>
+              <th class="num">ไปราชการ</th>
+              <th class="num">ลาป่วย</th>
+              <th class="num">ลากิจ</th>
+              <th class="num">ลาพักผ่อน</th>
+              <th class="num">ลาอื่น ๆ</th>
+              <th class="num">รวมวันลา</th>
+              <th class="num">รวมทั้งหมด</th>
+              <th>สรุปรายบุคคล</th>
+            </tr>
+          </thead>
+          <tbody id="summaryTableBody"></tbody>
+          <tfoot id="summaryTableFoot"></tfoot>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
